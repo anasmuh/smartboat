@@ -1,0 +1,9 @@
+flask
+pyserial
+pynmea2
+requests
+numpy
+# OpenCV: easiest on Pi OS is  sudo apt install python3-opencv
+# AI runtime (one of these; availability depends on your Python version):
+tflite-runtime
+# ai-edge-litert
