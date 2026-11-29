@@ -2,7 +2,9 @@
 
 AI-assisted trash-collecting, rescue-aware prototype boat: a Raspberry Pi 3 handles camera vision, GPS and a web dashboard while an ESP32 drives the motors and enforces a 1-second safety failsafe.
 
-<!-- PHOTO: add a hero photo of the prototype here, e.g. ![SmartBoat prototype](photos/smartboat-hero.jpg) -->
+![SmartBoat prototype: full boat with LEDs, camera mast and the dashboard in the background](photos/boat-overview.jpg)
+
+![First water test: the boat floating and moving at night, LEDs on and a visible wake](photos/water-test-2.jpg)
 
 ## What it does
 
@@ -12,7 +14,7 @@ AI-assisted trash-collecting, rescue-aware prototype boat: a Raspberry Pi 3 hand
 - Estimates collection-bin fill level with an HC-SR04 ultrasonic sensor and alerts at 90% full.
 - Stops all motors automatically if the ESP32 stops receiving commands for 1 second.
 
-<!-- VIDEO: add a short demo clip here, e.g. a YouTube/Drive link or a file in a videos/ folder -->
+![SmartBoat web dashboard with live camera feed and GPS panel](photos/dashboard.jpg)
 
 ## System architecture
 
@@ -90,8 +92,13 @@ Every serial command from the Pi refreshes a timer on the ESP32. If no command a
 
 ## Photos and demo
 
-<!-- PHOTOS: add 2-4 prototype photos to a photos/ folder and embed them here -->
-<!-- DEMO VIDEO: link a short video of the dashboard + a controlled water/tabletop run here -->
+![Front collection rake and conveyor mechanism](photos/collection-rake.jpg)
+
+![Electronics: ESP32-CAM, motor driver, GPS module and Raspberry Pi 3](photos/electronics.jpg)
+
+![Dashboard detail: ESP32 online status and trash bin level](photos/dashboard-status.jpg)
+
+![Water test: night run with LEDs on](photos/water-test-1.jpg)
 
 ## Limitations (honest notes)
 
