@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>SmartBoat Dashboard</title>
+<style>
+  :root{--bg:#0e1512;--card:#16211c;--line:#24352d;--text:#e6efe9;--mute:#8aa196;
+        --green:#3ddc84;--amber:#ffb020;--red:#ff4d4d;--blue:#4da3ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+         padding:12px 16px;border-bottom:1px solid var(--line)}
+  h1{font-size:18px;margin:0;color:var(--green)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mute)}
+  .chip.ok{color:var(--green);border-color:var(--green)}
+  .chip.bad{color:var(--red);border-color:var(--red)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{background:var(--card);color:var(--mute);border:0;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer}
+  .seg button.on{background:var(--green);color:#06210f}
+  #alerts{padding:0 16px}
+  .alert{margin-top:10px;padding:12px 14px;border-radius:10px;font-weight:600;border:1px solid}
+  .alert.danger{background:#3a1515;border-color:var(--red);color:#ffb3b3;animation:pulse 1.2s infinite}
+  .alert.warn{background:#3a2d10;border-color:var(--amber);color:#ffd98a}
+  @keyframes pulse{50%{opacity:.65}}
+  main{display:grid;gap:14px;padding:14px 16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+  .video{grid-column:1/-1}
+  @media(min-width:900px){.video{grid-column:span 2}}
+  #cam{width:100%;border-radius:10px;background:#000;display:block;aspect-ratio:4/3;object-fit:contain}
+  .big{font-size:22px;font-weight:700}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .row:last-child{border:0}
+  .row span:first-child{color:var(--mute)}
+  .gauge{height:26px;background:#0b110e;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:8px 0}
+  .gauge>div{height:100%;width:0;background:var(--green);transition:width .4s,background .4s}
+  .pad{display:grid;grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,76px);gap:8px;justify-content:center;margin:6px 0 12px}
+  .pad button{border:0;border-radius:14px;font-size:15px;font-weight:700;background:#1f6f45;color:#fff;touch-action:none;user-select:none}
+  .pad button:active,.pad button.held{background:var(--green);color:#06210f}
+  .pad .stop{background:#8a2020}
+  .pad.disabled{opacity:.35;pointer-events:none}
+  .btn{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:13px;cursor:pointer}
+  .btn.on{background:var(--amber);color:#2a1a00;border-color:var(--amber)}
+  input[type=range]{width:100%}
+  canvas{width:100%;height:220px;background:#0b110e;border-radius:10px;border:1px solid var(--line)}
+  .log{max-height:220px;overflow:auto;font-size:13px}
+  .log div{padding:4px 0;border-bottom:1px dashed var(--line)}
+  .log .danger{color:#ff9a9a}.log .warn{color:#ffd98a}.log .info{color:var(--mute)}
+  a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header>
+  <h1>SmartBoat</h1>
+  <div class="seg" id="modeSeg">
+    <button data-mode="manual">Manual</button>
+    <button data-mode="auto">Autonomous</button>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chEsp">ESP32</span>
+    <span class="chip" id="chGps">GPS</span>
+    <span class="chip" id="chCam">Camera</span>
+  </div>
+</header>
+
+<div id="alerts"></div>
+
+<main>
+  <section class="card video">
+    <h2>Live camera &middot; AI detection</h2>
+    <img id="cam" src="/video" alt="camera">
+    <div class="row" style="margin-top:8px"><span>Detector</span><span id="detInfo">-</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Status</h2>
+    <div class="big" id="state">-</div>
+    <div class="row"><span>Mode</span><span id="modeTxt">-</span></div>
+    <div class="row"><span>Plastic in view</span><span id="nPlastic">0</span></div>
+    <div class="row"><span>Humans in view</span><span id="nHuman">0</span></div>
+    <div class="row"><span>Boats in view</span><span id="nBoat">0</span></div>
+    <div class="row"><span>Collector</span><span id="colTxt">off</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Trash bin</h2>
+    <div class="big" id="binTxt">-</div>
+    <div class="gauge"><div id="binBar"></div></div>
+    <div style="color:var(--mute);font-size:13px" id="binNote">Waiting for sensor...</div>
+  </section>
+
+  <section class="card">
+    <h2>Manual control</h2>
+    <div class="pad" id="pad">
+      <span></span><button data-cmd="F">&#9650;</button><span></span>
+      <button data-cmd="L">&#9664;</button><button class="stop" data-cmd="S">STOP</button><button data-cmd="R">&#9654;</button>
+      <span></span><button data-cmd="B">&#9660;</button><span></span>
+    </div>
+    <div class="row"><span>Speed</span><span id="spdTxt">-</span></div>
+    <input type="range" id="spd" min="80" max="255" value="200">
+    <div style="margin-top:10px"><button class="btn" id="colBtn">Collector: off</button></div>
+    <div style="color:var(--mute);font-size:12px;margin-top:8px">Hold a button to move. Keyboard: arrow keys / WASD, space = stop. Disabled in Autonomous mode.</div>
+  </section>
+
+  <section class="card">
+    <h2>GPS</h2>
+    <div class="row"><span>Fix</span><span id="gFix">-</span></div>
+    <div class="row"><span>Position</span><span id="gPos">-</span></div>
+    <div class="row"><span>Satellites</span><span id="gSat">-</span></div>
+    <div class="row"><span>Speed</span><span id="gSpd">-</span></div>
+    <div class="row"><span>Distance from home</span><span id="gHome">-</span></div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="homeBtn">Set home here</button>
+      <a class="btn" id="mapLink" href="#" target="_blank" rel="noopener" style="text-decoration:none">Open in Maps</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Track (offline plot)</h2>
+    <canvas id="track" width="600" height="440"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Event log</h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let curMode = 'manual', seenAlerts = new Set(), audioCtx = null;
+
+function post(url, body){ return fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})}).catch(()=>{}); }
+
+// ---- mode ----
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { initAudio(); post('/api/mode', {mode:b.dataset.mode}); });
+
+// ---- manual driving: repeat the command while a button is held ----
+let driveTimer = null;
+function startDrive(cmd, btn){
+  initAudio(); stopDrive(false);
+  if (btn) btn.classList.add('held');
+  post('/api/drive', {cmd});
+  driveTimer = setInterval(() => post('/api/drive', {cmd}), 150);
+}
+function stopDrive(sendStop=true){
+  if (driveTimer){ clearInterval(driveTimer); driveTimer = null; }
+  document.querySelectorAll('#pad button.held').forEach(b => b.classList.remove('held'));
+  if (sendStop) post('/api/drive', {cmd:'S'});
+}
+document.querySelectorAll('#pad button').forEach(b => {
+  const cmd = b.dataset.cmd;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); cmd==='S' ? stopDrive() : startDrive(cmd, b); });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, () => { if (cmd!=='S') stopDrive(); }));
+});
+const keyMap = {ArrowUp:'F',w:'F',ArrowDown:'B',s:'B',ArrowLeft:'L',a:'L',ArrowRight:'R',d:'R',' ':'S'};
+let keyDown = null;
+addEventListener('keydown', e => { const c = keyMap[e.key]; if (!c || e.repeat || curMode!=='manual') return; e.preventDefault(); keyDown=e.key; c==='S'?stopDrive():startDrive(c); });
+addEventListener('keyup', e => { if (e.key===keyDown){ keyDown=null; stopDrive(); } });
+
+// ---- other controls ----
+$('spd').oninput = e => { $('spdTxt').textContent = Math.round(e.target.value/255*100)+'%'; post('/api/speed', {value:+e.target.value}); };
+let colOn = false;
+$('colBtn').onclick = () => { colOn = !colOn; post('/api/collector', {on:colOn}); };
+$('homeBtn').onclick = async () => { const r = await fetch('/api/home',{method:'POST'}).then(r=>r.json()).catch(()=>({ok:false})); alert(r.ok ? 'Home set to current position' : 'No GPS fix yet'); };
+
+// ---- sound for new danger alerts ----
+function initAudio(){ if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function beep(){
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + 0.35);
+}
+
+// ---- offline track plot ----
+function drawTrack(track, home, cur){
+  const c = $('track'), ctx = c.getContext('2d'), W = c.width, H = c.height;
+  ctx.clearRect(0,0,W,H);
+  const pts = track.slice(); if (home) pts.push(home);
+  ctx.fillStyle = '#8aa196'; ctx.font = '18px sans-serif';
+  if (pts.length < 1){ ctx.fillText('Waiting for GPS...', 20, 30); return; }
+  const lat0 = pts.reduce((a,p)=>a+p[0],0)/pts.length;
+  const kx = Math.cos(lat0*Math.PI/180);
+  const xy = p => [p[1]*kx, -p[0]];
+  const all = pts.map(xy);
+  let minx=Math.min(...all.map(p=>p[0])), maxx=Math.max(...all.map(p=>p[0]));
+  let miny=Math.min(...all.map(p=>p[1])), maxy=Math.max(...all.map(p=>p[1]));
+  const span = Math.max(maxx-minx, maxy-miny, 0.00005), pad = 30;
+  const s = (Math.min(W,H)-2*pad)/span;
+  const map = p => { const q = xy(p); return [pad+(q[0]-minx)*s + (W-2*pad-(maxx-minx)*s)/2, pad+(q[1]-miny)*s + (H-2*pad-(maxy-miny)*s)/2]; };
+  ctx.strokeStyle = '#3ddc84'; ctx.lineWidth = 2; ctx.beginPath();
+  track.forEach((p,i)=>{ const [x,y]=map(p); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke();
+  if (home){ const [x,y]=map(home); ctx.fillStyle='#4da3ff'; ctx.fillRect(x-7,y-7,14,14); ctx.fillStyle='#e6efe9'; ctx.fillText('home',x+10,y+5); }
+  if (cur){ const [x,y]=map(cur); ctx.fillStyle='#ffb020'; ctx.beginPath(); ctx.arc(x,y,8,0,7); ctx.fill(); }
+}
+
+// ---- polling ----
+async function poll(){
+  let s;
+  try { s = await fetch('/api/status').then(r=>r.json()); } catch(e){ return; }
+  curMode = s.mode;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode===s.mode));
+  $('pad').classList.toggle('disabled', s.mode!=='manual');
+
+  $('chEsp').className = 'chip ' + (s.esp_ok?'ok':'bad'); $('chEsp').textContent = 'ESP32 ' + (s.esp_ok?'online':'offline');
+  $('chGps').className = 'chip ' + (s.gps.fix?'ok':'bad'); $('chGps').textContent = 'GPS ' + (s.gps.fix?'fix':'no fix');
+  $('chCam').className = 'chip ' + (s.fps>0.5?'ok':'bad'); $('chCam').textContent = 'Camera ' + s.fps + ' fps';
+  $('detInfo').textContent = s.detector_backend.toUpperCase() + (s.detector_error ? ' - ' + s.detector_error : '');
+
+  $('state').textContent = s.state; $('modeTxt').textContent = s.mode==='auto'?'Autonomous':'Manual';
+  $('nPlastic').textContent = s.counts.plastic; $('nHuman').textContent = s.counts.human; $('nBoat').textContent = s.counts.boat;
+  $('colTxt').textContent = s.collector ? 'ON' : 'off';
+  colOn = s.collector; $('colBtn').textContent = 'Collector: ' + (s.collector?'ON':'off'); $('colBtn').classList.toggle('on', s.collector);
+  if (document.activeElement !== $('spd')){ $('spd').value = s.speed; $('spdTxt').textContent = Math.round(s.speed/255*100)+'%'; }
+
+  // bin
+  if (s.bin_pct === null){ $('binTxt').textContent = 'No reading'; $('binBar').style.width='0'; $('binNote').textContent='Check the bin ultrasonic sensor'; }
+  else {
+    $('binTxt').textContent = s.bin_pct + '% full';
+    $('binBar').style.width = s.bin_pct + '%';
+    $('binBar').style.background = s.bin_pct>=90 ? 'var(--red)' : s.bin_pct>=70 ? 'var(--amber)' : 'var(--green)';
+    $('binNote').textContent = s.bin_full ? 'BIN FULL - return and empty it' : 'OK';
+  }
+
+  // gps
+  const g = s.gps;
+  $('gFix').textContent = g.fix ? 'Yes' : 'No';
+  $('gPos').textContent = g.fix ? g.lat.toFixed(6)+', '+g.lon.toFixed(6) : '-';
+  $('gSat').textContent = g.sats; $('gSpd').textContent = g.speed + ' m/s';
+  $('gHome').textContent = s.dist_home===null ? '-' : s.dist_home + ' m';
+  $('mapLink').href = g.fix ? 'https://www.google.com/maps?q='+g.lat+','+g.lon : '#';
+  drawTrack(s.track, s.home, g.fix ? [g.lat,g.lon] : null);
+
+  // alerts
+  $('alerts').innerHTML = s.alerts.map(a => `<div class="alert ${a.level}">${a.text} <small style="font-weight:400">(${a.ts})</small></div>`).join('');
+  s.alerts.forEach(a => { if (a.level==='danger' && !seenAlerts.has(a.key+a.ts)){ seenAlerts.add(a.key+a.ts); beep(); } });
+
+  $('log').innerHTML = s.log.map(l => `<div class="${l.level}">${l.ts} &nbsp; ${l.text}</div>`).join('');
+}
+setInterval(poll, 1000); poll();
+</script>
+</body>
+</html>
